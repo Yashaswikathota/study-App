@@ -41,7 +41,11 @@ const animations = {
         "./assets/Sad.webm",
 
     happy:
-        "./assets/Happy.webm"
+        "./assets/Happy.webm",
+
+    // Away for 3 minutes after "Are you away?"
+    sleeping:
+        "./assets/Sleeping.webm"
 
 };
 
@@ -52,6 +56,34 @@ const animations = {
 
 let currentState =
     "working";
+
+
+// ========================================
+// VIDEO FILE CHECK
+// ========================================
+
+const fs =
+    require("fs");
+
+const { fileURLToPath } =
+    require("url");
+
+
+function videoFileExists(relativePath) {
+
+    try {
+
+        return fs.existsSync(
+            fileURLToPath(
+                new URL(relativePath, document.baseURI)
+            )
+        );
+
+    } catch {
+
+        return true;
+    }
+}
 
 
 // ========================================
@@ -75,6 +107,20 @@ function playCharacter(state) {
         console.error(
             "Unknown character state:",
             state
+        );
+
+        return;
+
+    }
+
+
+    // Until assets/Sleeping.webm is added, keep the current
+    // animation instead of showing an empty video.
+    if (!videoFileExists(video)) {
+
+        console.log(
+            "Animation file missing, keeping current animation:",
+            video
         );
 
         return;
@@ -336,6 +382,55 @@ document
 
         }
     );
+
+
+// ========================================
+// "ARE YOU AWAY?" BUBBLE
+// ========================================
+// Only a check-in: away time counts either way, and the bubble
+// closes by itself when the user moves the mouse or types.
+
+const awayCheck =
+    document.getElementById(
+        "awayCheck"
+    );
+
+
+ipcRenderer.on(
+    "away-check",
+    () => {
+
+        videoCheck.hidden =
+            true;
+
+        awayCheck.hidden =
+            false;
+
+        document.body.classList.add(
+            "asking"
+        );
+
+    }
+);
+
+
+ipcRenderer.on(
+    "away-check-hide",
+    () => {
+
+        awayCheck.hidden =
+            true;
+
+        if (videoCheck.hidden) {
+
+            document.body.classList.remove(
+                "asking"
+            );
+
+        }
+
+    }
+);
 
 
 // ========================================

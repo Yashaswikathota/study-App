@@ -95,4 +95,18 @@ class AnalyticsServiceTest {
                 .containsEntry("youtubeVisits", 1)
                 .containsEntry("focusScore", 50.0);
     }
+
+    @Test
+    void sumsPauseCountsAcrossSessions() {
+        StudySession first = session(600, 600, 0, 0);
+        first.setPauseCount(2);
+        StudySession second = session(300, 300, 0, 0);
+        second.setPauseCount(1);
+        StudySession older = session(100, 100, 0, 0);
+        older.setPauseCount(null);   // rows saved before pause counting
+        when(studySessionRepository.findAll()).thenReturn(List.of(first, second, older));
+
+        assertThat(totals(analyticsService.getAnalytics()))
+                .containsEntry("pauseCount", 3);
+    }
 }

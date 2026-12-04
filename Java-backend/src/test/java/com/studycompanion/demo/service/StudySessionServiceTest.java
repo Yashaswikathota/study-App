@@ -88,7 +88,7 @@ class StudySessionServiceTest {
         when(studySessionRepository.findById(1)).thenReturn(Optional.of(existing));
         saveReturnsArgument();
 
-        StudySession session = studySessionService.stopSession(1, 600, 120);
+        StudySession session = studySessionService.stopSession(1, 600, 120, 0);
 
         assertThat(session.getDurationSeconds()).isEqualTo(600);
         assertThat(session.getDistractionSeconds()).isEqualTo(120);
@@ -110,7 +110,7 @@ class StudySessionServiceTest {
         when(studySessionRepository.findById(1)).thenReturn(Optional.of(new StudySession()));
         saveReturnsArgument();
 
-        StudySession session = studySessionService.stopSession(1, duration, distraction);
+        StudySession session = studySessionService.stopSession(1, duration, distraction, 0);
 
         assertThat(session.getDurationSeconds()).isEqualTo(expectedDuration);
         assertThat(session.getDistractionSeconds()).isEqualTo(expectedDistraction);
@@ -121,7 +121,7 @@ class StudySessionServiceTest {
     void stopSessionThrowsWhenSessionMissing() {
         when(studySessionRepository.findById(99)).thenReturn(Optional.empty());
 
-        assertThatThrownBy(() -> studySessionService.stopSession(99, 10, 0))
+        assertThatThrownBy(() -> studySessionService.stopSession(99, 10, 0, 0))
                 .isInstanceOf(StudySessionNotFoundException.class)
                 .hasMessage("Study session not found: 99");
         verify(studySessionRepository, never()).save(any());
@@ -129,7 +129,7 @@ class StudySessionServiceTest {
 
     @Test
     void stopSessionRejectsNullSessionId() {
-        assertThatThrownBy(() -> studySessionService.stopSession(null, 10, 0))
+        assertThatThrownBy(() -> studySessionService.stopSession(null, 10, 0, 0))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessage("sessionId is required");
         verify(studySessionRepository, never()).findById(any());
@@ -210,5 +210,28 @@ class StudySessionServiceTest {
         ArgumentCaptor<StudySession> captor = ArgumentCaptor.forClass(StudySession.class);
         verify(studySessionRepository).save(captor.capture());
         assertThat(captor.getValue()).isSameAs(session);
+    }
+
+    @ParameterizedTest
+    @CsvSource(nullValues = "null", value = {
+            "3,    3",
+            "0,    0",
+            "-2,   0",   // negative clamped to 0
+            "null, 0"    // older app versions send no pause count
+    })
+    void stopSessionSavesPauseCount(Integer pauseCount, int expected) {
+        when(studySessionRepository.findById(1)).thenReturn(Optional.of(new StudySession()));
+        saveReturnsArgument();
+
+        StudySession session = studySessionService.stopSession(1, 600, 0, pauseCount);
+
+        assertThat(session.getPauseCount()).isEqualTo(expected);
+    }
+
+    @Test
+    void startSessionHasNoPauses() {
+        saveReturnsArgument();
+
+        assertThat(studySessionService.startSession("Math").getPauseCount()).isZero();
     }
 }

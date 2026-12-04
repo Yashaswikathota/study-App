@@ -84,7 +84,7 @@ class StudySessionControllerTest {
 
     @Test
     void stopSessionPassesAllFieldsToService() throws Exception {
-        when(studySessionService.stopSession(3, 600, 120))
+        when(studySessionService.stopSession(3, 600, 120, null))
                 .thenReturn(session("Math", 600, true));
 
         mockMvc.perform(post("/api/study-sessions/stop")
@@ -94,7 +94,7 @@ class StudySessionControllerTest {
                 .andExpect(jsonPath("$.durationSeconds").value(600))
                 .andExpect(jsonPath("$.completed").value(true));
 
-        verify(studySessionService).stopSession(3, 600, 120);
+        verify(studySessionService).stopSession(3, 600, 120, null);
     }
 
     @Test
@@ -131,7 +131,7 @@ class StudySessionControllerTest {
 
     @Test
     void stopSessionReturns404WhenMissing() throws Exception {
-        when(studySessionService.stopSession(99, 10, 0))
+        when(studySessionService.stopSession(99, 10, 0, null))
                 .thenThrow(new StudySessionNotFoundException(99));
 
         mockMvc.perform(post("/api/study-sessions/stop")
@@ -154,7 +154,7 @@ class StudySessionControllerTest {
 
     @Test
     void stopSessionReturns400WhenSessionIdMissing() throws Exception {
-        when(studySessionService.stopSession(null, 10, 0))
+        when(studySessionService.stopSession(null, 10, 0, null))
                 .thenThrow(new IllegalArgumentException("sessionId is required"));
 
         mockMvc.perform(post("/api/study-sessions/stop")
@@ -197,5 +197,20 @@ class StudySessionControllerTest {
         mockMvc.perform(get("/api/study-sessions").header("Origin", "http://localhost:3000"))
                 .andExpect(status().isOk())
                 .andExpect(header().string("Access-Control-Allow-Origin", "*"));
+    }
+
+    @Test
+    void stopSessionPassesPauseCountToService() throws Exception {
+        StudySession saved = session("Math", 600, true);
+        saved.setPauseCount(4);
+        when(studySessionService.stopSession(3, 600, 120, 4)).thenReturn(saved);
+
+        mockMvc.perform(post("/api/study-sessions/stop")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"sessionId\":3,\"durationSeconds\":600,\"distractionSeconds\":120,\"pauseCount\":4}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.pauseCount").value(4));
+
+        verify(studySessionService).stopSession(3, 600, 120, 4);
     }
 }

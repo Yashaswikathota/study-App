@@ -51,7 +51,8 @@ public class StudySessionController {
         return studySessionService.stopSession(
                 request.getSessionId(),
                 request.getDurationSeconds(),
-                request.getDistractionSeconds()
+                request.getDistractionSeconds(),
+                request.getPauseCount()
         );
     }
 

@@ -2,7 +2,8 @@ const {
     app,
     BrowserWindow,
     screen,
-    ipcMain
+    ipcMain,
+    powerMonitor
 } = require("electron");
 
 const path = require("node:path");
@@ -32,7 +33,8 @@ let currentSession = {
     startedAt: null,
     distractionSeconds: 0,
     pausedSeconds: 0,
-    pausedAt: null
+    pausedAt: null,
+    pauseCount: 0
 };
 
 
@@ -89,6 +91,9 @@ async function saveStudySession(completed = false) {
     // Awaited so the activity update reaches the backend
     // before the stop request.
     await closeUnansweredVideo();
+
+    // Timer ended while away: count up to now
+    endAway(0);
 
     // ========================================
     // CLOSE ACTIVE DISTRACTION
@@ -185,7 +190,8 @@ async function saveStudySession(completed = false) {
                 body: JSON.stringify({
                     sessionId: currentSession.id,
                     durationSeconds: durationSeconds,
-                    distractionSeconds: distractionSeconds
+                    distractionSeconds: distractionSeconds,
+                    pauseCount: currentSession.pauseCount || 0
                 })
             }
         );
@@ -211,7 +217,8 @@ async function saveStudySession(completed = false) {
             startedAt: null,
             distractionSeconds: 0,
             pausedSeconds: 0,
-            pausedAt: null
+            pausedAt: null,
+            pauseCount: 0
         };
 
         return savedSession;
@@ -2049,6 +2056,213 @@ async function sendActivityToJava(activeWindow) {
 
 
 // ========================================
+// AWAY FROM COMPUTER
+// ========================================
+// No keyboard or mouse input anywhere on the Mac for 5 minutes:
+// the character looks confused and asks "Are you away?".
+// 3 minutes after the question it falls asleep. All of the away
+// time counts as distraction, from the last input until the user
+// is back. Nothing is tracked while paused.
+
+const AWAY_AFTER_SECONDS = 5 * 60;
+
+const SLEEP_AFTER_QUESTION_SECONDS = 3 * 60;
+
+let isAway = false;
+
+// Time of the last input before going away
+let awayStartTime = null;
+
+// When "Are you away?" was asked
+let awayQuestionTime = null;
+
+let isAwaySleeping = false;
+
+
+function getIdleSeconds() {
+
+    try {
+
+        return powerMonitor.getSystemIdleTime();
+
+    } catch {
+
+        // Not available: never treat the user as away
+        return 0;
+    }
+}
+
+
+function isWatchingStudyVideo(activeWindow, subject) {
+
+    return (
+        !isOurApplication(activeWindow) &&
+        classifyActivity(activeWindow, subject).kind === "study"
+    );
+}
+
+
+function startAway(idleSeconds) {
+
+    isAway =
+        true;
+
+    isAwaySleeping =
+        false;
+
+    awayStartTime =
+        Date.now() - idleSeconds * 1000;
+
+    awayQuestionTime =
+        Date.now();
+
+
+    console.log(
+        "USER AWAY: no input for",
+        idleSeconds,
+        "seconds"
+    );
+
+
+    sendCharacterState(
+        "confused"
+    );
+
+    sendToCharacter(
+        "away-check"
+    );
+}
+
+
+// idleSeconds: seconds since the first new input (0 = back right now)
+function endAway(idleSeconds) {
+
+    if (!isAway) {
+
+        return;
+    }
+
+
+    const backAt =
+        Date.now() - idleSeconds * 1000;
+
+    const awaySeconds =
+        Math.max(
+            0,
+            Math.floor(
+                (backAt - awayStartTime) / 1000
+            )
+        );
+
+
+    currentSession.distractionSeconds +=
+        awaySeconds;
+
+
+    console.log(
+        "USER BACK: away for",
+        awaySeconds,
+        "seconds (counted as distraction)"
+    );
+
+
+    isAway =
+        false;
+
+    isAwaySleeping =
+        false;
+
+    awayStartTime =
+        null;
+
+    awayQuestionTime =
+        null;
+
+
+    sendToCharacter(
+        "away-check-hide"
+    );
+}
+
+
+// Returns true when the user is away (nothing else to check)
+function checkAway(activeWindow) {
+
+    const idleSeconds =
+        getIdleSeconds();
+
+
+    if (isAway) {
+
+        // Any input: back
+        if (idleSeconds < AWAY_AFTER_SECONDS) {
+
+            endAway(idleSeconds);
+
+            sendCharacterState(
+                "working"
+            );
+
+            // Let the monitor check what they came back to
+            return false;
+        }
+
+
+        if (
+            !isAwaySleeping &&
+            Date.now() - awayQuestionTime >=
+                SLEEP_AFTER_QUESTION_SECONDS * 1000
+        ) {
+
+            isAwaySleeping =
+                true;
+
+            console.log(
+                "USER AWAY: falling asleep"
+            );
+
+            sendCharacterState(
+                "sleeping"
+            );
+
+        }
+
+        return true;
+    }
+
+
+    if (idleSeconds < AWAY_AFTER_SECONDS) {
+
+        return false;
+    }
+
+
+    // Already counted as a YouTube distraction
+    if (isDistracted) {
+
+        return false;
+    }
+
+
+    // Watching a study video needs no input
+    const subject =
+        currentSession.subject ||
+        selectedSubject ||
+        "";
+
+    if (isWatchingStudyVideo(activeWindow, subject)) {
+
+        return false;
+    }
+
+
+    startAway(idleSeconds);
+
+    return true;
+}
+
+
+// ========================================
 // MONITOR STUDY SESSION
 // ========================================
 
@@ -2102,6 +2316,21 @@ async function monitorStudySession() {
             lastNonElectronApplication =
                 activeWindow;
 
+        }
+
+
+        // ========================================
+        // AWAY FROM COMPUTER
+        // ========================================
+        // Checked first: walking away with our own window
+        // in front must count too.
+
+        if (
+            isStudySessionActive &&
+            checkAway(activeWindow)
+        ) {
+
+            return;
         }
 
 
@@ -2729,6 +2958,9 @@ async function startStudySession() {
         currentSession.pausedAt =
             null;
 
+        currentSession.pauseCount =
+            0;
+
         console.log(
             "DATABASE SESSION INITIALIZED THROUGH JAVA"
         );
@@ -2831,8 +3063,18 @@ async function startStudySession() {
     lastYouTubePage =
         null;
 
+    isAway =
+        false;
+
+    isAwaySleeping =
+        false;
+
     sendToCharacter(
         "video-check-hide"
+    );
+
+    sendToCharacter(
+        "away-check-hide"
     );
 
 
@@ -2907,6 +3149,10 @@ ipcMain.on(
         }
 
 
+        // Away until now (clicking Pause means they are back)
+        endAway(0);
+
+
         // Unanswered video question: count it and close the bubble.
         // Its state is cleared immediately; the backend update
         // is awaited at the end of this handler.
@@ -2962,9 +3208,15 @@ ipcMain.on(
         currentSession.pausedAt =
             Date.now();
 
+        // Pausing is tracked as a sign of distraction
+        currentSession.pauseCount =
+            (currentSession.pauseCount || 0) + 1;
+
 
         console.log(
-            "STUDY SESSION PAUSED"
+            "STUDY SESSION PAUSED",
+            "(pause",
+            currentSession.pauseCount + ")"
         );
 
 

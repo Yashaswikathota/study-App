@@ -1,13 +1,7 @@
 package com.studycompanion.demo.dto;
 
-import com.fasterxml.jackson.annotation.JsonPropertyDescription;
-
 /**
- * Claude's structured answer, and the JSON returned to the Electron app.
+ * The AI's answer, returned to the Electron app as {"related": true|false}.
  */
-public record VideoRelevance(
-
-        @JsonPropertyDescription(
-                "true if the video helps the student study the subject, false otherwise")
-        boolean related) {
+public record VideoRelevance(boolean related) {
 }

@@ -27,6 +27,7 @@ public class AnalyticsService {
         int focusedSeconds = 0;
         int distractionSeconds = 0;
         int youtubeVisits = 0;
+        int pauseCount = 0;
 
         for (StudySession session : sessions) {
 
@@ -40,6 +41,9 @@ public class AnalyticsService {
 
             youtubeVisits +=
                     safe(session.getYoutubeVisits());
+
+            pauseCount +=
+                    safe(session.getPauseCount());
         }
 
         double focusScore = 0;
@@ -55,6 +59,7 @@ public class AnalyticsService {
         totals.put("focusedSeconds", focusedSeconds);
         totals.put("distractionSeconds", distractionSeconds);
         totals.put("youtubeVisits", youtubeVisits);
+        totals.put("pauseCount", pauseCount);
         totals.put("focusScore", Math.round(focusScore * 100.0) / 100.0);
 
         Map<String, Object> response = new HashMap<>();

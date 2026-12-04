@@ -53,6 +53,7 @@ public class StudySessionService {
         session.setFocusedSeconds(0);
         session.setDistractionSeconds(0);
         session.setYoutubeVisits(0);
+        session.setPauseCount(0);
         session.setCompleted(false);
 
         return studySessionRepository.save(session);
@@ -61,7 +62,8 @@ public class StudySessionService {
     public StudySession stopSession(
             Integer sessionId,
             Integer durationSeconds,
-            Integer distractionSeconds) {
+            Integer distractionSeconds,
+            Integer pauseCount) {
 
         StudySession session = findSessionOrThrow(sessionId);
 
@@ -80,10 +82,16 @@ public class StudySessionService {
 
         int focused = duration - distraction;
 
+        int pauses = Math.max(
+                0,
+                pauseCount != null ? pauseCount : 0
+        );
+
         session.setEndedAt(LocalDateTime.now());
         session.setDurationSeconds(duration);
         session.setDistractionSeconds(distraction);
         session.setFocusedSeconds(focused);
+        session.setPauseCount(pauses);
         session.setCompleted(true);
 
         return studySessionRepository.save(session);

@@ -30,6 +30,9 @@ public class StudySession {
     @Column(name = "youtube_visits", nullable = false)
     private Integer youtubeVisits = 0;
 
+    @Column(name = "pause_count", nullable = false)
+    private Integer pauseCount = 0;
+
     @Column(name = "completed", nullable = false)
     private Boolean completed = false;
 
@@ -89,6 +92,14 @@ public class StudySession {
 
     public void setYoutubeVisits(Integer youtubeVisits) {
         this.youtubeVisits = youtubeVisits;
+    }
+
+    public Integer getPauseCount() {
+        return pauseCount;
+    }
+
+    public void setPauseCount(Integer pauseCount) {
+        this.pauseCount = pauseCount;
     }
 
     public Boolean getCompleted() {

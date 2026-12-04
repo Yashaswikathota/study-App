@@ -26,6 +26,11 @@ const youtubeVisits =
         "youtubeVisits"
     );
 
+const pauseCount =
+    document.getElementById(
+        "pauseCount"
+    );
+
 const focusScore =
     document.getElementById(
         "focusScore"
@@ -373,6 +378,12 @@ async function loadAnalytics() {
 
         youtubeVisits.textContent =
             visits;
+
+
+        pauseCount.textContent =
+            Number(
+                totals.pauseCount || 0
+            );
 
 
         // ----------------------------------------

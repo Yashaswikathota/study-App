@@ -20,6 +20,9 @@ const reportDistracted =
 const reportYoutube =
     document.getElementById("reportYoutube");
 
+const reportPauses =
+    document.getElementById("reportPauses");
+
 const focusScore =
     document.getElementById("focusScore");
 
@@ -131,6 +134,9 @@ function renderReport(session) {
 
         reportYoutube.textContent =
             youtube;
+
+        reportPauses.textContent =
+            Number(session.pauseCount || 0);
 
         focusScore.textContent =
             `${score}%`;
