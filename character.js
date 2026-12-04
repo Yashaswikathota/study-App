@@ -45,7 +45,7 @@ const animations = {
 
     // Away for 3 minutes after "Are you away?"
     sleeping:
-        "./assets/Sleeping.webm"
+        "./assets/sleeping.webm"
 
 };
 
@@ -114,7 +114,7 @@ function playCharacter(state) {
     }
 
 
-    // Until assets/Sleeping.webm is added, keep the current
+    // If an animation file is missing, keep the current
     // animation instead of showing an empty video.
     if (!videoFileExists(video)) {
 
